@@ -1,6 +1,6 @@
 package sgt.proyecto.sgtuconstruccion.servicios;
 
-import sgt.proyecto.sgtuconstruccion.modelos.Turno;
+import sgt.proyecto.sgtuconstruccion.modelo.Turno;
 import java.io.IOException;
 import java.util.List;
 

@@ -1,7 +1,7 @@
 package sgt.proyecto.sgtuconstruccion.servicios;
 
-import sgt.proyecto.sgtuconstruccion.modelos.Turno;
-import sgt.proyecto.sgtuconstruccion.modelos.Ventanilla;
+import sgt.proyecto.sgtuconstruccion.modelo.Turno;
+import sgt.proyecto.sgtuconstruccion.modelo.Ventanilla;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -12,31 +12,31 @@ public class ServicioVentanillas {
     private final List<Ventanilla> ventanillas = new ArrayList<>();
 
     public ServicioVentanillas() {
-        for (int id = 1; id <= 3; id++) {
-            Ventanilla ventanilla = new Ventanilla();
-            ventanilla.setId(id);
-            ventanilla.setEstado("LIBRE");
-            ventanillas.add(ventanilla);
+        for (int i = 1; i <= 3; i++) {
+            String id = String.format("V%02d", i);
+            ventanillas.add(new Ventanilla(id));
         }
     }
 
-    public synchronized void asignar(Turno turno, int ventanillaId) {
+    public synchronized void asignar(Turno turno, String ventanillaId) {
         if (turno == null) {
             throw new IllegalArgumentException("El turno es obligatorio");
         }
         validarDisponible(ventanillaId);
         Ventanilla ventanilla = buscar(ventanillaId);
-        if (turno.getVentanilla() != null || !"EN_ESPERA".equals(turno.getEstado())) {
-            throw new IllegalStateException("El turno no está disponible para asignación");
-        }
-
-        turno.setVentanilla(ventanilla);
-        turno.setEstado("EN_ATENCION");
         ventanilla.setTurnoActual(turno);
         ventanilla.setEstado("OCUPADA");
     }
 
+    public synchronized void asignar(Turno turno, int ventanillaId) {
+        asignar(turno, String.format("V%02d", ventanillaId));
+    }
+
     public synchronized void validarDisponible(int ventanillaId) {
+        validarDisponible(String.format("V%02d", ventanillaId));
+    }
+
+    public synchronized void validarDisponible(String ventanillaId) {
         Ventanilla ventanilla = buscar(ventanillaId);
         if (ventanilla == null) {
             throw new IllegalArgumentException("No existe la ventanilla " + ventanillaId);
@@ -50,8 +50,11 @@ public class ServicioVentanillas {
         if (turno == null) {
             return;
         }
-        Ventanilla ventanilla = turno.getVentanilla();
-        if (ventanilla != null && ventanilla.getTurnoActual() == turno) {
+        String vId = turno.getVentanilla();
+        if (vId == null) return;
+        Ventanilla ventanilla = buscar(vId);
+        if (ventanilla != null && ventanilla.getTurnoActual() != null
+                && ventanilla.getTurnoActual().getId().equals(turno.getId())) {
             ventanilla.setTurnoActual(null);
             ventanilla.setEstado("LIBRE");
         }
@@ -61,9 +64,9 @@ public class ServicioVentanillas {
         return Collections.unmodifiableList(new ArrayList<>(ventanillas));
     }
 
-    private Ventanilla buscar(int id) {
+    private Ventanilla buscar(String id) {
         for (Ventanilla ventanilla : ventanillas) {
-            if (ventanilla.getId() == id) {
+            if (ventanilla.getId().equals(id)) {
                 return ventanilla;
             }
         }

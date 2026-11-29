@@ -1,4 +1,4 @@
-package sgt.proyecto.sgtuconstruccion.modelos;
+package sgt.proyecto.sgtuconstruccion.modelo;
 
 import java.time.LocalDateTime;
 

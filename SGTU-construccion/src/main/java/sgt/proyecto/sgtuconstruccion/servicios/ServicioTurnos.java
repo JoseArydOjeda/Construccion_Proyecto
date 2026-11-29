@@ -1,35 +1,42 @@
 package sgt.proyecto.sgtuconstruccion.servicios;
 
-import sgt.proyecto.sgtuconstruccion.modelos.Turno;
-import sgt.proyecto.sgtuconstruccion.modelos.Ventanilla;
+import sgt.proyecto.sgtuconstruccion.modelo.EstadoTurno;
+import sgt.proyecto.sgtuconstruccion.modelo.Turno;
+import sgt.proyecto.sgtuconstruccion.modelo.Ventanilla;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Queue;
 import java.util.Random;
 import java.util.Set;
 
 /** Administra los turnos pendientes, las tres ventanillas y los archivos CSV. */
 public class ServicioTurnos {
-    private final Queue<Turno> cola = new ArrayDeque<>();
+    /** Duración mínima de atención en segundos. */
+    public static final int MIN_TIEMPO_ATENCION = 10;
+    /** Duración máxima de atención en segundos. */
+    public static final int MAX_TIEMPO_ATENCION = 60;
+
+    private final List<Turno> cola = new ArrayList<>();
     private final List<Turno> terminados = new ArrayList<>();
     private final ServicioVentanillas servicioVentanillas;
     private final Path archivoPendientes;
     private final Path archivoTerminados;
     private final Path archivoCancelados;
-    private int siguienteId = 1;
-    private int siguienteSecuencia = 1;
-    private final Random random = new Random();
-    private final Set<Integer> atencionesIniciadas = new HashSet<>();
+    private long siguienteId = 1;
+    private long siguienteSecuencia = 1;
     private final List<Turno> cancelados = new ArrayList<>();
+    private final Random random = new Random();
+    private final Set<String> atencionesProgramadas = new HashSet<>();
+    private final List<Runnable> changeListeners = new ArrayList<>();
+    private boolean autoAsignando = false;
 
     public ServicioTurnos(Path directorioDatos) throws IOException {
         this(directorioDatos, new ServicioVentanillas());
@@ -47,85 +54,302 @@ public class ServicioTurnos {
         archivoPendientes = directorioDatos.resolve("turnos_pendientes.csv");
         archivoTerminados = directorioDatos.resolve("turnos_terminados.csv");
         archivoCancelados = directorioDatos.resolve("turnos_cancelados.csv");
-        guardarArchivos();
+        cargarArchivos();
     }
 
-    public synchronized Turno registrarTurno() throws IOException {
-        Turno turno = new Turno();
-        turno.setId(siguienteId++);
-        turno.setSecuencia(siguienteSecuencia++);
-        turno.setFechaHoraRegistro(LocalDateTime.now());
-        turno.setEstado("EN_ESPERA");
-        cola.add(turno);
-        guardarArchivos();
-        return turno;
-    }
-
-    /** Asigna el turno más antiguo en espera a la ventanilla elegida. */
-    public synchronized Turno asignarTurno(int ventanillaId) throws IOException {
-        servicioVentanillas.validarDisponible(ventanillaId);
-        Turno turno = siguienteSinAsignar();
-        if (turno == null) return null;
-        servicioVentanillas.asignar(turno, ventanillaId);
-        guardarArchivos();
-        iniciarAtenciones();
-        return turno;
-    }
-
-    /** Inicia la atención de los turnos asignados; cada atención dura de 1 a 400 segundos. */
-    public void iniciarAtenciones() {
-        for (Ventanilla v : consultarVentanillas()) {
-            Turno asignado = v.getTurnoActual();
-            synchronized (this) {
-                if (asignado != null && atencionesIniciadas.add(asignado.getId())) {
-                    int segundos = random.nextInt(400) + 1;
-                    programarFinalizacion(asignado, segundos);
+    private void cargarArchivos() throws IOException {
+        cola.clear();
+        terminados.clear();
+        cancelados.clear();
+        cola.addAll(leerArchivo(archivoPendientes));
+        terminados.addAll(leerArchivo(archivoTerminados));
+        cancelados.addAll(leerArchivo(archivoCancelados));
+        // recalcular contadores
+        long maxId = 0;
+        long maxSeq = 0;
+        for (Turno t : todos()) {
+            try {
+                long idNum = Long.parseLong(t.getId().replaceAll("[^0-9]", ""));
+                if (idNum > maxId) maxId = idNum;
+            } catch (NumberFormatException ignored) { }
+            if (t.getSecuencia() > maxSeq) maxSeq = t.getSecuencia();
+        }
+        siguienteId = maxId + 1;
+        siguienteSecuencia = maxSeq + 1;
+        // restaurar ventanillas ocupadas
+        for (Turno t : cola) {
+            if (t.getEstado() == EstadoTurno.EN_ATENCION && t.getVentanilla() != null) {
+                try {
+                    servicioVentanillas.asignar(t, t.getVentanilla());
+                } catch (IllegalStateException ignored) {
+                    // ya ocupada, ignorar
                 }
             }
         }
+        intentarAutoAsignacion();
     }
 
-    void programarFinalizacion(Turno turno, int segundos) {
+    private List<Turno> leerArchivo(Path archivo) {
+        List<Turno> resultado = new ArrayList<>();
+        if (!Files.exists(archivo)) return resultado;
+        try {
+            List<String> lineas = Files.readAllLines(archivo);
+            if (lineas.isEmpty()) return resultado;
+            // encabezado
+            for (int i = 1; i < lineas.size(); i++) {
+                String linea = lineas.get(i);
+                if (linea.isBlank()) continue;
+                String[] c = linea.split(",", -1);
+                if (c.length < 5) continue;
+                String id = c[0].trim();
+                long seq = Long.parseLong(c[1].trim());
+                LocalDateTime fecha = LocalDateTime.parse(c[2].trim());
+                EstadoTurno estado = EstadoTurno.valueOf(c[3].trim());
+                String vent = c[4].isBlank() ? null : c[4].trim();
+                resultado.add(new Turno(id, seq, fecha, estado, vent));
+            }
+        } catch (Exception ignored) {
+            // si falla, dejar vacío
+        }
+        return resultado;
+    }
+
+    public synchronized Turno registrarTurno() throws IOException {
+        String id = "T" + siguienteId++;
+        Turno turno = new Turno(id, siguienteSecuencia++, LocalDateTime.now(), EstadoTurno.EN_ESPERA, null);
+        cola.add(turno);
+        guardarArchivos();
+        intentarAutoAsignacion();
+        notificarCambio();
+        return turno;
+    }
+
+    /** Asigna el turno en espera de menor secuencia a la ventanilla elegida. */
+    public synchronized Turno asignarTurno(String ventanillaId) throws IOException {
+        servicioVentanillas.validarDisponible(ventanillaId);
+        Turno siguiente = null;
+        for (Turno t : cola) {
+            if (t.getEstado() == EstadoTurno.EN_ESPERA && t.getVentanilla() == null) {
+                if (siguiente == null || t.getSecuencia() < siguiente.getSecuencia()) {
+                    siguiente = t;
+                }
+            }
+        }
+        if (siguiente == null) return null;
+        Turno actualizado = siguiente.conEstado(EstadoTurno.EN_ATENCION, ventanillaId);
+        int idx = cola.indexOf(siguiente);
+        if (idx >= 0) cola.set(idx, actualizado);
+        servicioVentanillas.asignar(actualizado, ventanillaId);
+        guardarArchivos();
+        if (atencionesProgramadas.add(actualizado.getId())) {
+            int rango = MAX_TIEMPO_ATENCION - MIN_TIEMPO_ATENCION + 1;
+            int segundos = random.nextInt(rango) + MIN_TIEMPO_ATENCION;
+            programarFinalizacion(actualizado.getId(), ventanillaId, segundos);
+        }
+        intentarAutoAsignacion();
+        notificarCambio();
+        return actualizado;
+    }
+
+    public synchronized void finalizarTurno(Turno turno) throws IOException {
+        if (turno == null) return;
+        Turno objetivo = null;
+        for (Turno t : cola) {
+            if (t.getId().equals(turno.getId()) && t.getEstado() == EstadoTurno.EN_ATENCION) {
+                objetivo = t;
+                break;
+            }
+        }
+        if (objetivo == null) return;
+        if (objetivo.getVentanilla() == null) return;
+        Ventanilla v = null;
+        for (Ventanilla vv : servicioVentanillas.consultarVentanillas()) {
+            if (vv.getId().equals(objetivo.getVentanilla())) v = vv;
+        }
+        if (v == null || v.getTurnoActual() == null || !v.getTurnoActual().getId().equals(objetivo.getId())) return;
+
+        cola.remove(objetivo);
+        atencionesProgramadas.remove(objetivo.getId());
+        Turno atendido = objetivo.conEstado(EstadoTurno.ATENDIDO, objetivo.getVentanilla());
+        terminados.add(atendido);
+        servicioVentanillas.liberar(atendido);
+        guardarArchivos();
+        intentarAutoAsignacion();
+        notificarCambio();
+    }
+
+    /** Asigna el turno en espera de menor secuencia a la ventanilla elegida (id numérico). */
+    public synchronized Turno asignarTurno(int ventanillaId) throws IOException {
+        return asignarTurno(String.format("V%02d", ventanillaId));
+    }
+
+    public synchronized Turno finalizarAtencion(int ventanillaId) throws IOException {
+        return finalizarAtencion(String.format("V%02d", ventanillaId));
+    }
+
+    /** Finaliza por ventanilla: busca el turno en atención en esa ventanilla. */
+    public synchronized Turno finalizarAtencion(String ventanillaId) throws IOException {
+        Turno objetivo = null;
+        for (Turno t : cola) {
+            if (t.getEstado() == EstadoTurno.EN_ATENCION && ventanillaId.equals(t.getVentanilla())) {
+                objetivo = t;
+                break;
+            }
+        }
+        if (objetivo == null) return null;
+        finalizarTurno(objetivo);
+        return objetivo;
+    }
+
+    /** Finaliza automáticamente solo si el turno en atención sigue siendo el mismo. */
+    public synchronized boolean finalizarSiCoincide(String ventanillaId, String turnoId) throws IOException {
+        Turno objetivo = null;
+        for (Turno t : cola) {
+            if (t.getEstado() == EstadoTurno.EN_ATENCION
+                    && ventanillaId.equals(t.getVentanilla())
+                    && t.getId().equals(turnoId)) {
+                objetivo = t;
+                break;
+            }
+        }
+        if (objetivo == null) {
+            atencionesProgramadas.remove(turnoId);
+            return false;
+        }
+        finalizarTurno(objetivo);
+        return true;
+    }
+
+    private void programarFinalizacion(String turnoId, String ventanillaId, int segundos) {
         Thread hilo = new Thread(() -> {
             try {
                 Thread.sleep(segundos * 1000L);
-                finalizarTurno(turno);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-            } catch (IOException e) {
-                throw new RuntimeException("No se pudo guardar el turno terminado", e);
+                return;
             }
+            try {
+                finalizarSiCoincide(ventanillaId, turnoId);
+            } catch (IOException e) {
+                // Persistencia fallida: no se reporta éxito; el turno permanece en atención.
+            }
+            notificarCambio();
         });
         hilo.setDaemon(true);
         hilo.start();
     }
 
-    public synchronized void finalizarTurno(Turno turno) throws IOException {
-        if (turno == null || !cola.contains(turno) || turno.getVentanilla() == null) return;
-        if (turno.getVentanilla().getTurnoActual() != turno) return;
-        cola.remove(turno);
-        atencionesIniciadas.remove(turno.getId());
-        turno.setEstado("TERMINADO");
-        terminados.add(turno);
-        servicioVentanillas.liberar(turno);
-        guardarArchivos();
+    public void agregarListener(Runnable listener) {
+        if (listener != null) {
+            changeListeners.add(listener);
+        }
     }
 
-    /** Cancela un turno en espera o en atención y deja libre su ventanilla. */
-    public synchronized void cancelarTurno(Turno turno) throws IOException {
-        if (turno == null || !cola.contains(turno)) {
-            throw new IllegalArgumentException("El turno no está registrado o ya fue cerrado");
+    public void removerListener(Runnable listener) {
+        changeListeners.remove(listener);
+    }
+
+    private void notificarCambio() {
+        for (Runnable r : new ArrayList<>(changeListeners)) {
+            try {
+                r.run();
+            } catch (Exception ignored) {
+                // Evitar que un listener rompa la notificación.
+            }
         }
-        cola.remove(turno);
-        atencionesIniciadas.remove(turno.getId());
-        servicioVentanillas.liberar(turno);
-        turno.setEstado("CANCELADO");
-        cancelados.add(turno);
+    }
+
+    /** Cancela un turno únicamente si está EN_ESPERA. */
+    public synchronized void cancelarTurno(Turno turno) throws IOException {
+        if (turno == null) {
+            throw new IllegalArgumentException("El turno es obligatorio");
+        }
+        Turno objetivo = null;
+        for (Turno t : cola) {
+            if (t.getId().equals(turno.getId())) {
+                objetivo = t;
+                break;
+            }
+        }
+        if (objetivo == null || objetivo.getEstado() != EstadoTurno.EN_ESPERA) {
+            throw new IllegalArgumentException("El turno no está en espera y no puede cancelarse");
+        }
+        cola.remove(objetivo);
+        atencionesProgramadas.remove(objetivo.getId());
+        Turno cancelado = objetivo.conEstado(EstadoTurno.CANCELADO, null);
+        cancelados.add(cancelado);
         guardarArchivos();
+        notificarCambio();
+    }
+
+    /** Cancela por ID. */
+    public synchronized boolean cancelarTurnoPorId(String id) throws IOException {
+        for (Turno t : cola) {
+            if (t.getId().equals(id) && t.getEstado() == EstadoTurno.EN_ESPERA) {
+                cancelarTurno(t);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public synchronized void intentarAutoAsignacion() {
+        if (autoAsignando) return;
+        autoAsignando = true;
+        try {
+            boolean cambio = true;
+            while (cambio) {
+                cambio = false;
+                String ventanillaLibre = null;
+                for (Ventanilla v : servicioVentanillas.consultarVentanillas()) {
+                    if ("LIBRE".equals(v.getEstado())) {
+                        ventanillaLibre = v.getId();
+                        break;
+                    }
+                }
+                if (ventanillaLibre == null) break;
+
+                Turno siguiente = null;
+                for (Turno t : cola) {
+                    if (t.getEstado() == EstadoTurno.EN_ESPERA && t.getVentanilla() == null) {
+                        if (siguiente == null || t.getSecuencia() < siguiente.getSecuencia()) {
+                            siguiente = t;
+                        }
+                    }
+                }
+                if (siguiente == null) break;
+
+                try {
+                    Turno asignado = asignarTurno(ventanillaLibre);
+                    if (asignado != null) {
+                        cambio = true;
+                    } else {
+                        break;
+                    }
+                } catch (Exception e) {
+                    break;
+                }
+            }
+        } finally {
+            autoAsignando = false;
+        }
     }
 
     public synchronized List<Turno> consultarCola() {
-        return Collections.unmodifiableList(new ArrayList<>(cola));
+        List<Turno> enEspera = new ArrayList<>();
+        for (Turno t : cola) {
+            if (t.getEstado() == EstadoTurno.EN_ESPERA) enEspera.add(t);
+        }
+        enEspera.sort(Comparator.comparingLong(Turno::getSecuencia));
+        return Collections.unmodifiableList(enEspera);
+    }
+
+    public synchronized List<Turno> consultarTodosEnAtencion() {
+        List<Turno> res = new ArrayList<>();
+        for (Turno t : cola) {
+            if (t.getEstado() == EstadoTurno.EN_ATENCION) res.add(t);
+        }
+        return res;
     }
 
     public synchronized List<Ventanilla> consultarVentanillas() {
@@ -140,11 +364,21 @@ public class ServicioTurnos {
         return Collections.unmodifiableList(new ArrayList<>(cancelados));
     }
 
-    private Turno siguienteSinAsignar() {
-        for (Turno turno : cola) {
-            if (turno.getVentanilla() == null) return turno;
-        }
-        return null;
+    public synchronized List<Turno> consultarHistorial() {
+        List<Turno> todos = new ArrayList<>();
+        todos.addAll(cola);
+        todos.addAll(terminados);
+        todos.addAll(cancelados);
+        todos.sort(Comparator.comparingLong(Turno::getSecuencia));
+        return Collections.unmodifiableList(todos);
+    }
+
+    private List<Turno> todos() {
+        List<Turno> todos = new ArrayList<>();
+        todos.addAll(cola);
+        todos.addAll(terminados);
+        todos.addAll(cancelados);
+        return todos;
     }
 
     private void guardarArchivos() throws IOException {
@@ -155,10 +389,10 @@ public class ServicioTurnos {
 
     private void escribir(Path archivo, Iterable<Turno> turnos) throws IOException {
         List<String> lineas = new ArrayList<>();
-        lineas.add("id,secuencia,fechaHoraRegistro,estado,ventanillaId");
+        lineas.add("id,secuencia,fechaHoraRegistro,estado,ventanilla");
         for (Turno t : turnos) {
-            int ventanillaId = t.getVentanilla() == null ? 0 : t.getVentanilla().getId();
-            lineas.add(t.getId() + "," + t.getSecuencia() + "," + t.getFechaHoraRegistro() + "," + t.getEstado() + "," + ventanillaId);
+            lineas.add(t.getId() + "," + t.getSecuencia() + "," + t.getFechaRegistro() + ","
+                    + t.getEstado().name() + "," + (t.getVentanilla() == null ? "" : t.getVentanilla()));
         }
         Files.write(archivo, lineas, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
     }
