@@ -1,11 +1,12 @@
 package sgt.proyecto.sgtuconstruccion.servicios;
 
-import sgt.proyecto.sgtuconstruccion.modelos.ErrorRegistrado;
+import sgt.proyecto.sgtuconstruccion.modelo.ErrorRegistrado;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.lang.String;
 
 /** Registra retroalimentación de errores para que la aplicación pueda mostrarla o revisarla. */
 public class ServicioErrores {
