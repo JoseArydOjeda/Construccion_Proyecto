@@ -42,15 +42,12 @@ Construccion_Proyecto/
         ├── main/java/sgt/proyecto/sgtuconstruccion/
         │   ├── Launcher.java
         │   ├── TurnoApplication.java
-        │   ├── HelloApplication.java        (demo, código no funcional)
-        │   ├── HelloController.java         (demo)
         │   ├── controlador/TurnosController.java
         │   ├── modelo/  (Turno, Ventanilla, EstadoTurno, ErrorRegistrado)
         │   ├── persistencia/ (TurnoRepositorio, ArchivoTurnoRepositorio, PersistenciaException)
         │   └── servicios/ (ServicioTurnos, ServicioVentanillas, ServicioCancelacion, ServicioErrores)
         ├── main/resources/sgt/proyecto/sgtuconstruccion/
-        │   ├── turnos-vista.fxml
-        │   └── hello-view.fxml              (demo)
+        │   └── turnos-vista.fxml             
         └── test/java/sgt/proyecto/sgtuconstruccion/
             ├── modelo/TurnoTest.java
             ├── persistencia/ArchivoTurnoRepositorioTest.java
