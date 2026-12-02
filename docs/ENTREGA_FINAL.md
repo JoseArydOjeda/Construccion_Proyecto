@@ -448,8 +448,8 @@ El cambio de entorno registrado para ADA-08 fue la **creación de los prompts de
 |---|---|---|---|
 | Erick Vega | Coordinación, build/CI, controlador e integración | CI, `AGENTS.md`, prompts de rol, `pom.xml`, `module-info.java`, `TurnosController` y `ServicioTurnos`; integración de PR #7 y #12; documentación de cierre | `81f5314`, `0854aec`, `80aee87`, `e2088d9`, `49e6dce`, `aee46bf` |
 | José Aryd Ojeda Pérez | Modelo de dominio y servicios | Clases iniciales, paquete de modelos y servicios del SGT; integración de PR #8 y #11 | `62389cb`, `fbf371f`, `6d0551a`, `0a69615`, `f9077db` |
-| Alexis Morales Solís | Modelo, persistencia y pruebas | `Turno`, `EstadoTurno`, `TurnoRepositorio`, `ArchivoTurnoRepositorio`, `PersistenciaException`, `TurnoTest` y `ArchivoTurnoRepositorioTest` (27 pruebas, 526 líneas) | `5ef0bbe` |
-| Valeria Sarai Moo Uc | Interfaz de usuario | Vista completa `turnos-vista.fxml` (249 líneas) con ventanillas, fila, historial y acciones; integración en PR #12 | `6e2b794`, `e2088d9` |
+| Alexis Morales Solís | Modelo, persistencia y pruebas | `Turno`, `EstadoTurno`, `TurnoRepositorio`, `ArchivoTurnoRepositorio`, `PersistenciaException`, `TurnoTest` y `ArchivoTurnoRepositorioTest`  | `5ef0bbe` |
+| Valeria Sarai Moo Uc | Interfaz de usuario | Vista completa `turnos-vista.fxml` con ventanillas, fila, historial y acciones; integración en PR #12 | `6e2b794`, `e2088d9` |
 
 **Conteo normalizado de commits:** Erick Vega 17, José Aryd Ojeda Pérez 5, Valeria Moo Uc 1, Alexis Morales Solís 1 (total 24). Cada integrante cubrió un componente verificable del sistema; el conteo bruto no refleja esa distribución.
 
