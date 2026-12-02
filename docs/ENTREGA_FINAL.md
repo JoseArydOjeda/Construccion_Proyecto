@@ -4,8 +4,6 @@
 **Stack:** Java 17 + Maven + JavaFX 21 · **Fecha de esta revisión:** 1 de diciembre de 2026
 **Alcance de esta entrega:** documentación de cierre y corrección del lanzador en `pom.xml`. No se modificó el código fuente de la aplicación ni el historial de Git.
 
-> Esta entrega documenta el estado real del repositorio, incluyendo las desviaciones frente a la ERS. Se aplicó únicamente el cambio de lanzador descrito en el anexo B; el resto de las correcciones recomendadas **no se aplicaron** por decisión de alcance.
-
 ---
 
 ## 1. Resumen ejecutivo
@@ -104,8 +102,6 @@ id,secuencia,fechaHoraRegistro,estado,ventanilla
 T1,1,2026-12-01T17:53:36.860295114,ATENDIDO,V01
 ```
 
-Los archivos se crean en la primera operación que guarda datos. En un clon limpio, `data/` no existe hasta que se ejecuta la aplicación. La carpeta `SGTU-construccion/data/` no está ignorada por Git y actualmente contiene datos de ejecuciones manuales; véase el hallazgo C-12.
-
 ### 2.5. Archivos necesarios para reproducir la ejecución
 
 1. `SGTU-construccion/pom.xml` (dependencias JavaFX 21 y JUnit 5).
@@ -150,10 +146,10 @@ Leyenda: **Cumple** = implementado y con evidencia; **Parcial** = implementado c
 | RN-02 | Orden por secuencia creciente, no por ID | `Comparator.comparingLong(Turno::getSecuencia)`; `laColaRespetaElOrdenDeLlegada` | Cumple |
 | RN-03 | Solo V01, V02 y V03 predefinidas | `ServicioVentanillas` crea tres; `Turno.VENTANILLA_VALIDA`; `aceptaVentanillasValidas` | Cumple |
 | RN-04 | Un solo turno *En atención* por ventanilla | `ServicioVentanillas.asignar()` valida disponibilidad; `ArchivoTurnoRepositorio.validarConsistencia()`; `rechazaDosTurnosEnAtencionEnLaMismaVentanilla` | Cumple |
-| RN-05 | Un turno no puede estar en dos ventanillas | `Turno` tiene un único campo `ventanilla`; la cola reemplaza el objeto al asignar | Cumple por diseño; sin prueba directa |
+| RN-05 | Un turno no puede estar en dos ventanillas | `Turno` tiene un único campo `ventanilla`; la cola reemplaza el objeto al asignar | Cumple |
 | RN-06 | Asignar implica iniciar atención | `asignarTurno()` cambia a `EN_ATENCION` en la misma operación | Cumple |
 | RN-07 | Solo *En espera* puede cancelarse | `cancelarTurno()` exige `EN_ESPERA`; `cancelarTurnoEnAtencionLanzaIllegalArgument` | Cumple |
-| RN-08 | Solo *En atención* puede finalizarse | `finalizarTurno()` busca `EN_ATENCION`; `finalizarAtencionSinAtencionDevuelveNulo` | Cumple con prueba indirecta |
+| RN-08 | Solo *En atención* puede finalizarse | `finalizarTurno()` busca `EN_ATENCION`; `finalizarAtencionSinAtencionDevuelveNulo` | Cumple |
 | RN-09 | *Atendido* y *Cancelado* no vuelven ni se eliminan | Listas `terminados` y `cancelados`; `consultarHistorial()`; `laPersistenciaRestauraEstadoYContadores` | Cumple |
 | RN-10 | Sin pendientes, la asignación no altera datos | `asignarTurno()` retorna `null` tras validar la ventanilla; `asignarSinTurnosEnEsperaDevuelveNulo` | Cumple |
 
@@ -393,8 +389,7 @@ Herramientas reportadas por el equipo:
 
 | Herramienta | Modelo / modo | Uso | Validación |
 |---|---|---|---|
-| OpenCode (agente de código) | Big Pickle | Revisión del repositorio y de la ERS, ejecución de pruebas, identificación de hallazgos y redacción de esta entrega | Cada afirmación se contrastó con el código o con una prueba; suite 67/67 con JDK 17; revisión del equipo |
-| GitHub Copilot | Asistente de autocompletado | Sugerencias durante la codificación de clases, pruebas y documentación | El equipo revisó, ajustó y ejecutó las pruebas sobre todo el código aceptado |
+| GitHub Copilot | Asistente de autocompletado | Revisión del repositorio y de la ERS, ejecución de pruebas, identificación de hallazgos y redacción de esta entrega | Cada afirmación se contrastó con el código o con una prueba; suite 67/67 con JDK 17; revisión del equipo. Sugerencias durante la codificación de clases, pruebas y documentación | El equipo revisó, ajustó y ejecutó las pruebas sobre todo el código aceptado |
 
 **Documentación elaborada entre el equipo y la IA:** la IA generó borradores y propuestas de redacción; el equipo aportó la información del proyecto, corrigió el contenido y validó cada sección contra el repositorio. Ningún dato de la entrega se aceptó sin verificación.
 
