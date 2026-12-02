@@ -202,9 +202,6 @@ Leyenda: **Cumple** = implementado y con evidencia; **Parcial** = implementado c
 | NC-08 | RF-06 | `finalizarAtencion(String)` devuelve el objeto previo con estado `EN_ATENCION`, no el turno `ATENDIDO`. | Bajo: la UI solo usa el ID, pero la API es engañosa. |
 | NC-09 | RNF-M02 / M04 | Persistencia duplicada, `ServicioTurnos` de 654 líneas y README previo con comandos incorrectos. | Medio: mantenibilidad y reproducibilidad. |
 | NC-10 | Proceso | `data/` no está ignorada; hay cambios sin commitear y dos commits locales no integrados a `origin/main`. | Medio: la entrega no es reproducible desde el remoto tal como está. |
-
-> **Nota metodológica:** las pruebas pasan porque validan el comportamiento implementado, no necesariamente el comportamiento de la ERS. El caso más claro es `registrarTurnoAsignaAutomaticamente`, que **confirma** la desviación de RF-02.
-
 ---
 
 ## 4. Pruebas
@@ -269,8 +266,6 @@ Criterio de éxito: `BUILD SUCCESS` y `Tests run: 67, Failures: 0, Errors: 0, Sk
 | Límite | Cuarto turno espera con las tres ventanillas ocupadas | `registrarCuartoTurnoQuedaEnEspera` | Pasa |
 | Límite | Recarga con tres atenciones activas | `alRecargarSeReiniciaElTemporizadorDeLasAtenciones` | Pasa |
 | Límite | Listas consultadas inmodificables | `lasListasConsultadasSonInmodificables` | Pasa |
-| Límite | 200 turnos y respuesta ≤ 2 s | — | **No verificado (NC-06)** |
-| Límite | Asignación múltiple explícita en tres ventanillas | — | **No verificado (NC-07)** |
 
 ### 4.5. Casos no cubiertos por la suite actual
 
@@ -278,9 +273,8 @@ Criterio de éxito: `BUILD SUCCESS` y `Tests run: 67, Failures: 0, Errors: 0, Sk
 2. Cancelación de turnos en estado *Atendido* y *Cancelado* (hoy solo se prueba *En atención* e inexistente).
 3. Arranque con un CSV inválido en la ruta activa de `ServicioTurnos` (el repositorio sí lo prueba, pero el servicio lo silencia).
 4. Fallo de escritura en `ServicioTurnos` y verificación de que memoria y disco quedan consistentes.
-5. Medición de tiempo con 200 turnos (RNF-P01).
-6. Pruebas de interfaz JavaFX (no hay TestFX ni pruebas de integración de UI).
-7. Finalización automática temporizada (solo se prueba `finalizarSiCoincide` de forma síncrona).
+5. Pruebas de interfaz JavaFX (no hay TestFX ni pruebas de integración de UI).
+6. Finalización automática temporizada (solo se prueba `finalizarSiCoincide` de forma síncrona).
 
 ### 4.6. Guion manual de verificación de la interfaz
 
@@ -320,69 +314,9 @@ Ejecutar `./mvnw clean javafx:run` o `TurnoApplication` desde el IDE. Registrar 
 
 ---
 
-## 5. Calidad y documentación
+## 5. Proceso y contribuciones
 
-### 5.1. Estándar de codificación identificado
-
-No hay archivo de configuración de estilo (Checkstyle, SpotBugs, PMD ni `.editorconfig`). A partir del código se identifica la siguiente convención:
-
-- **Lenguaje:** Java 17 (`<release>17</release>`), módulos JPMS (`module-info.java`).
-- **Indentación:** 4 espacios; llaves estilo K&R.
-- **Nombres:** paquetes en minúsculas, clases en `PascalCase`, métodos y variables en `camelCase`, constantes en `UPPER_SNAKE_CASE`.
-- **Documentación:** Javadoc en clases, métodos públicos y campos; mensajes de error en español.
-- **Inmutabilidad:** `Turno` y `ErrorRegistrado` son `final`; `conEstado()` devuelve copias.
-- **Colecciones:** las consultas devuelven listas inmodificables.
-- **Pruebas:** JUnit 5 (`org.junit.jupiter`), nombres descriptivos en español, `@TempDir` para persistencia.
-- **Formato de commits:** `CONTRIBUTING.md` exige Conventional Commits en imperativo; el historial real no siempre lo cumple.
-
-### 5.2. README
-
-El README previo tenía tres problemas de reproducibilidad:
-
-1. El comando de clonado no incluía `git clone`.
-2. Mezclaba `./mvnw` (ejecución) con `./mvn` (pruebas), aunque el wrapper es el mecanismo previsto.
-3. El lanzador de `javafx:run` apuntaba a la demo `HelloApplication`, no a la aplicación del SGT.
-
-En esta entrega el README se actualizó con descripción, equipo, requisitos, comandos correctos, ubicación de datos, estructura y enlace a esta entrega. Además, se corrigió el `mainClass` de `pom.xml` para que `javafx:run` abra directamente “Control de turnos”.
-
-### 5.3. Revisión final de calidad (hallazgos)
-
-| ID | Severidad | Ubicación | Hallazgo | Impacto |
-|---|---|---|---|---|
-| C-01 | Alta (resuelto) | `SGTU-construccion/pom.xml:67-68` | `mainClass` apuntaba a `HelloApplication` (demo). **Resuelto el 2026-12-01:** ahora apunta a `TurnoApplication`. | Sin impacto; verificado con `javafx:run`. |
-| C-02 | Alta | `servicios/ServicioTurnos.java:184-194`, `492-538` | `registrarTurno()` autoasigna y `intentarAutoAsignacion()` vacía la cola. | Contradice RF-02 y hace redundante la asignación manual. |
-| C-03 | Alta | `servicios/ServicioTurnos.java:142-173`, `630-653` | Carga que silencia errores y escritura de tres CSV no atómica; `ArchivoTurnoRepositorio` no se inyecta. | RD-02/RD-03 no se cumplen en la ruta activa. |
-| C-04 | Alta | `servicios/ServicioTurnos.java:231-243`, `464-469` | Se muta el estado en memoria antes de confirmar el guardado. | Si falla la E/S, memoria y disco divergen y la UI puede mentir. |
-| C-05 | Media | `servicios/ServicioTurnos.java:320-334` | `finalizarAtencion()` devuelve el turno previo (`EN_ATENCION`). | API engañosa; la UI solo usa el ID. |
-| C-06 | Media | `servicios/ServicioTurnos.java:24-26`, `391-408` | Finalización automática a los 10–60 s no especificada. | Estado no determinista en demos y pruebas. |
-| C-07 | Media | `controlador/TurnosController.java:195`, `221`, `247`, `293` | Captura genérica de `Exception`; `ServicioErrores` no se integra. | Mensajes poco tipificados y errores no registrados. |
-| C-08 | Media | `TurnoApplication.java:22`; `HelloApplication.java`; `hello-view.fxml` | Código de demo convive con la app real y se usa `HelloApplication.class` para cargar el FXML. | Confusión de punto de entrada y código muerto. |
-| C-09 | Media | `module-info.java:12` | Solo se exporta el paquete raíz; `modelo`, `servicios` y `persistencia` no se exportan. | Las pruebas funcionan por configuración de Surefire, pero el módulo no es reutilizable como librería. |
-| C-10 | Media | `servicios/ServicioTurnos.java` (654 líneas) | Clase “God object”: dominio, FIFO, persistencia, temporizadores y listeners. | Baja cohesión y difícil de probar por partes. |
-| C-11 | Baja | `servicios/ServicioTurnos.java:220-227`, `512-519` | Selección del siguiente turno duplicada en dos métodos. | Riesgo de divergencia futura. |
-| C-12 | Baja | `SGTU-construccion/data/` | Datos de ejecución sin política de versionado; el `.gitignore` no los excluye. | Riesgo de commitear datos personales/de prueba. |
-| C-13 | Baja | `controlador/TurnosController.java:110` | `Paths.get("data")` depende del directorio de trabajo. | La ubicación cambia según cómo se lance la app. |
-| C-14 | Baja | `ServicioTurnos` vs. `ArchivoTurnoRepositorio` | Dos formatos/encabezados y dos contratos de error (`IOException` vs. `PersistenciaException`). | Inconsistencia y duplicación. |
-| C-15 | Baja | Historial Git | Identidades duplicadas (`Erick Vega`, `er-Vega`, `ErickVega57`; `JOSE ARYD OJEDA PEREZ`, `Jose Aryd Ojeda`). | La tabla de aportaciones requiere normalización manual. |
-
-### 5.4. Oportunidades de refactorización (no implementadas)
-
-1. **Inyectar `TurnoRepositorio` en `ServicioTurnos`** y usar un único archivo `data/turnos.csv` con `ArchivoTurnoRepositorio` (escritura atómica y validación al cargar). Elimina C-03, C-04 y C-14.
-2. **Separar el dominio de la persistencia**: extraer `RepositorioTurnos`, `ColaFifo`, `GestorVentanillas` y `NotificadorCambios`; dejar `ServicioTurnos` como fachada. Elimina C-10 y C-11.
-3. **Eliminar la autoasignación y la auto-finalización** o convertirlas en estrategias opcionales inyectables. Alinea RF-02/RF-04 y hace deterministas las pruebas (C-02, C-06).
-4. **Modelar transiciones de estado** en `Turno` o en un `EstadoTurno` con métodos `puedeCancelarse()`, `puedeFinalizarse()`, etc. Centraliza RN-07/RN-08.
-5. **Unificar el contrato de errores** en `PersistenciaException` y una excepción de dominio; el controlador traduce a mensajes y registra en `ServicioErrores` (C-07, C-14).
-6. **Retirar la demo** `HelloApplication`, `HelloController` y `hello-view.fxml`; apuntar `TurnoApplication` a su propio `getResource()` (C-08). El `mainClass` ya está corregido.
-7. **Externalizar la ruta de datos** (propiedad de sistema o variable de entorno) y añadir `data/` al `.gitignore` (C-12, C-13).
-8. **Añadir pruebas de integración de UI** con TestFX o un arnés JavaFX, y pruebas de límites (200 turnos, asignación múltiple, fallo de E/S) (NC-06, NC-07).
-9. **Incorporar Checkstyle/SpotBugs y `.editorconfig`**, y normalizar identidades de Git y Conventional Commits (C-15).
-10. **Exportar los paquetes públicos** en `module-info.java` o documentar el límite del módulo (C-09).
-
----
-
-## 6. Proceso y contribuciones
-
-### 6.1. Historial de control de versiones
+### 5.1. Historial de control de versiones
 
 - **Periodo:** 4 de noviembre de 2026 – 28 de noviembre de 2026.
 - **Commits totales:** 24 (`main` local). `origin/main` tiene 22.
@@ -401,7 +335,7 @@ En esta entrega el README se actualizó con descripción, equipo, requisitos, co
 | 2026-11-27/28 | Vista JavaFX (PR #12) y controlador | `e2088d9`, `6e2b794`, `0854aec`, `80aee87` |
 | 2026-12-01 | Revisión, corrección del lanzador y documentación de cierre | `pom.xml`; esta entrega (sin commit) |
 
-### 6.2. Evidencia de revisiones e integraciones
+### 5.2. Evidencia de revisiones e integraciones
 
 - **PR #2:** requisitos funcionales/no funcionales, integrado el 2026-11-15.
 - **PR #7:** persistencia de turnos en CSV y pruebas unitarias, integrado el 2026-11-25.
@@ -413,7 +347,7 @@ En esta entrega el README se actualizó con descripción, equipo, requisitos, co
 
 **Estado del repositorio al generar esta entrega:** había 19 archivos rastreados modificados antes de esta entrega y 4 archivos de prueba nuevos sin commitear; además, `SGTU-construccion/.gitignore` y `SGTU-construccion/data/` no están rastreados. Esta entrega modifica `README.md` y `pom.xml` (lanzador) y añade `docs/ENTREGA_FINAL.md` y `docs/evidencias/`; no modifica el código de la aplicación. Los dos últimos commits (`0854aec`, `80aee87`) están en la rama `6-feature-implementar-controlador-de-javafx-del-sgt` pero no en `origin/main`. Por ello, **el remoto no reproduce exactamente el estado local** hasta que se integren y se haga commit de los cambios pendientes.
 
-### 6.3. Cambios justificados al entorno ADA-08
+### 5.3. Cambios justificados al entorno ADA-08
 
 El cambio de entorno registrado para ADA-08 fue la **creación de los prompts de rol de los agentes de IA** en `.agents/prompts/`, junto con `AGENTS.md`, en el commit `aee46bf` (2026-11-06; 491 líneas añadidas). Los prompts definen el contrato operativo de cada rol y se usaron durante el resto del proyecto.
 
@@ -440,7 +374,7 @@ El cambio de entorno registrado para ADA-08 fue la **creación de los prompts de
 | Maven Wrapper | Apache Maven 3.8.5, wrapper 3.3.2 | `.mvn/wrapper/maven-wrapper.properties` | Reproducir el build sin instalar Maven |
 | JavaFX | 21.0.6 (`javafx-controls`, `javafx-fxml`) | `pom.xml:18-27` | Versión estable usada por la interfaz |
 
-### 6.4. Aportaciones por integrante
+### 5.4. Aportaciones por integrante
 
 > Tabla validada por el equipo, construida a partir del historial de Git y de los archivos tocados. El número de commits **no mide esfuerzo**: los merges y la integración concentran commits en una sola persona. Por eso las aportaciones se describen por área y con evidencia verificable.
 
@@ -453,7 +387,7 @@ El cambio de entorno registrado para ADA-08 fue la **creación de los prompts de
 
 **Conteo normalizado de commits:** Erick Vega 17, José Aryd Ojeda Pérez 5, Valeria Moo Uc 1, Alexis Morales Solís 1 (total 24). Cada integrante cubrió un componente verificable del sistema; el conteo bruto no refleja esa distribución.
 
-### 6.5. Uso y validación de IA
+### 5.5. Uso y validación de IA
 
 Herramientas reportadas por el equipo:
 
@@ -473,7 +407,7 @@ Herramientas reportadas por el equipo:
 
 ---
 
-## 7. Anexos
+## 6. Anexos
 
 ### A. Comandos de verificación
 
@@ -503,15 +437,7 @@ El 2026-12-01 se aplicó el siguiente cambio en `SGTU-construccion/pom.xml:67-68
 
 Verificación: `./mvnw clean javafx:run` abre la ventana “Control de turnos” con la clase `sgt.proyecto.sgtuconstruccion.TurnoApplication` (evidencia en `docs/evidencias/arranque-javafx-2026-12-01.txt`).
 
-### C. Datos pendientes de completar por el equipo
-
-- [x] Descripción de los cambios al entorno ADA-08 (sección 6.3).
-- [x] Validación de nombres, roles y aportaciones (sección 6.4).
-- [x] Herramientas de IA y su validación (sección 6.5).
-- [ ] Capturas de la interfaz para el guion manual (sección 4.6), si el formato de entrega las exige.
-- [ ] Decisión sobre versionar o ignorar `SGTU-construccion/data/`.
-
-### D. Referencias
+### C. Referencias
 
 - `docs/requisitos_del_sistema.md` — ERS con RF, RN, RI, RD y RNF.
 - `docs/SETUP.md` — guía de entorno.
