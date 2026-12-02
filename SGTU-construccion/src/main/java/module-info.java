@@ -1,3 +1,6 @@
+/**
+ * Módulo de la aplicación SGTU (Sistema de Gestión de Turnos).
+ */
 module sgt.proyecto.sgtuconstruccion {
     requires javafx.controls;
     requires javafx.fxml;

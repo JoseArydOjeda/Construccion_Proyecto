@@ -35,12 +35,20 @@ import sgt.proyecto.sgtuconstruccion.modelo.Turno;
  */
 public class ArchivoTurnoRepositorio implements TurnoRepositorio {
 
+    /** Encabezado del archivo CSV. */
     static final String ENCABEZADO = "id,secuencia,fechaRegistro,estado,ventanilla";
+    /** Número de columnas esperadas en cada línea. */
     private static final int COLUMNAS = 5;
 
+    /** Ruta del archivo de persistencia. */
     private final Path archivo;
 
-    /** Usa el archivo indicado; se crea (con sus carpetas) al guardar por primera vez. */
+    /**
+     * Usa el archivo indicado; se crea (con sus carpetas) al guardar por primera vez.
+     *
+     * @param archivo ruta del archivo de datos; no puede ser {@code null}
+     * @throws IllegalArgumentException si {@code archivo} es {@code null}
+     */
     public ArchivoTurnoRepositorio(Path archivo) {
         if (archivo == null) {
             throw new IllegalArgumentException("La ruta del archivo es obligatoria");
@@ -48,11 +56,18 @@ public class ArchivoTurnoRepositorio implements TurnoRepositorio {
         this.archivo = archivo;
     }
 
-    /** Ruta por defecto: {@code data/turnos.csv}, relativa a donde se ejecuta la aplicación. */
+    /**
+     * Ruta por defecto: {@code data/turnos.csv}, relativa a donde se ejecuta la aplicación.
+     *
+     * @return la ruta por defecto del archivo de datos
+     */
     public static Path rutaPorDefecto() {
         return Path.of("data", "turnos.csv");
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public List<Turno> cargar() throws PersistenciaException {
         if (!Files.exists(archivo)) {
@@ -81,6 +96,9 @@ public class ArchivoTurnoRepositorio implements TurnoRepositorio {
         return turnos;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void guardar(List<Turno> turnos) throws PersistenciaException {
         if (turnos == null) {
@@ -119,6 +137,14 @@ public class ArchivoTurnoRepositorio implements TurnoRepositorio {
         }
     }
 
+    /**
+     * Reemplaza el archivo destino por el origen, intentando un movimiento atómico
+     * y recurriendo a un movimiento normal si no está soportado.
+     *
+     * @param origen  archivo temporal con el nuevo contenido
+     * @param destino archivo de destino a reemplazar
+     * @throws IOException si ocurre un error de E/S
+     */
     private static void reemplazar(Path origen, Path destino) throws IOException {
         try {
             Files.move(origen, destino,
@@ -128,6 +154,14 @@ public class ArchivoTurnoRepositorio implements TurnoRepositorio {
         }
     }
 
+    /**
+     * Lee y valida una línea del CSV, convirtiéndola en un {@link Turno}.
+     *
+     * @param linea       texto de la línea
+     * @param numeroLinea número de línea en el archivo (para mensajes de error)
+     * @return el turno leído
+     * @throws PersistenciaException si la línea es inválida
+     */
     private Turno leerLinea(String linea, int numeroLinea) throws PersistenciaException {
         String[] campos = linea.split(",", -1);
         if (campos.length != COLUMNAS) {
@@ -148,12 +182,25 @@ public class ArchivoTurnoRepositorio implements TurnoRepositorio {
         }
     }
 
+    /**
+     * Construye una {@link PersistenciaException} indicando el error en una línea.
+     *
+     * @param numeroLinea número de línea del archivo
+     * @param detalle     descripción del error
+     * @return la excepción construida
+     */
     private PersistenciaException errorEnLinea(int numeroLinea, String detalle) {
         return new PersistenciaException("Datos inválidos en " + archivo + ", línea "
                 + numeroLinea + ": " + detalle + ". El archivo no se modificó.");
     }
 
-    /** Revisa unicidad de ID y secuencia (RF-02) y una sola atención por ventanilla (RN-04). */
+    /**
+     * Revisa unicidad de ID y secuencia (RF-02) y una sola atención por ventanilla (RN-04).
+     *
+     * @param turnos lista de turnos a validar
+     * @throws PersistenciaException si hay IDs o secuencias repetidas, o una ventanilla
+     *                               con más de un turno en atención
+     */
     private void validarConsistencia(List<Turno> turnos) throws PersistenciaException {
         Set<String> ids = new HashSet<>();
         Set<Long> secuencias = new HashSet<>();
