@@ -205,6 +205,7 @@ cd Construccion_Proyecto/SGTU-construccion
 # Modo CI
 mvn -B test
 ```
+<img width="1592" height="446" alt="WhatsApp Image 2026-12-01 at 11 10 37 PM" src="https://github.com/user-attachments/assets/2259d2eb-88d7-4e12-819d-9886fe586b15" />
 
 Criterio de éxito: `BUILD SUCCESS` y `Tests run: 67, Failures: 0, Errors: 0, Skipped: 0`.
 
