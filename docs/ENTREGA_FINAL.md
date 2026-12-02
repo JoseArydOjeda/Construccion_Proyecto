@@ -16,7 +16,6 @@
 | Pruebas automatizadas | **67 pruebas, 0 fallos, 0 errores, 0 omitidas** (`BUILD SUCCESS`) |
 | Mayor fortaleza | Separación MVC, dominio validado, suite de pruebas amplia y Javadoc consistente |
 | Mayor limitación | Desviación funcional en RF-02 (autoasignación al registrar) y persistencia activa no atómica (RD-02/RD-03) |
-| Desviación funcional principal | `registrarTurno()` autoasigna turnos, comportamiento contrario a RF-02 |
 
 ---
 
@@ -205,7 +204,6 @@ cd Construccion_Proyecto/SGTU-construccion
 # Modo CI
 mvn -B test
 ```
-<img width="1592" height="446" alt="WhatsApp Image 2026-12-01 at 11 10 37 PM" src="https://github.com/user-attachments/assets/2259d2eb-88d7-4e12-819d-9886fe586b15" />
 
 Criterio de éxito: `BUILD SUCCESS` y `Tests run: 67, Failures: 0, Errors: 0, Skipped: 0`.
 
@@ -236,7 +234,7 @@ Criterio de éxito: `BUILD SUCCESS` y `Tests run: 67, Failures: 0, Errors: 0, Sk
 | `ArchivoTurnoRepositorioTest` | 13 | 0 | 0 | 0 | 0.053 s |
 | `TurnoTest` | 14 | 0 | 0 | 0 | 0.020 s |
 | **Total** | **67** | **0** | **0** | **0** | **BUILD SUCCESS (5.086 s)** |
-
+<img width="1592" height="446" alt="WhatsApp Image 2026-12-01 at 11 10 37 PM" src="https://github.com/user-attachments/assets/2259d2eb-88d7-4e12-819d-9886fe586b15" />
 ### 4.4. Evidencia por tipo de caso
 
 | Tipo | Caso | Prueba(s) | Resultado |
