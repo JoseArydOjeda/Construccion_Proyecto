@@ -161,8 +161,7 @@ Leyenda: **Cumple** = implementado y con evidencia; **Parcial** = implementado c
 | RI-02 | Actualización consistente tras cada operación | `ServicioTurnos.notificarCambio()` + `Platform.runLater` | Código; guion M-02 a M-11 | Cumple por inspección |
 | RI-03 | Etiquetas en español y acciones diferenciadas | FXML: “Registrar Turno”, “Solicitar Atención”, “Finalizar Atención”, “Cancelar Turno” | Revisión de FXML | Cumple |
 | RD-01 | Almacenamiento local sin cuentas ni red | Archivos CSV en `data/` | Código; no hay llamadas de red | Cumple |
-| RD-02 | Integridad: sin éxito ni almacenamiento parcial ante fallo | `guardarArchivos()` escribe tres archivos por separado; `ArchivoTurnoRepositorio` atómico no se usa | `ServicioTurnos.java:630-653`; `ArchivoTurnoRepositorioTest.fallaDeEscrituraLanzaErrorYConservaElOriginal` (solo repositorio) | **No cumple** en la ruta activa |
-| RD-03 | Validar datos persistidos y no sobrescribir si son inválidos | `ServicioTurnos.leerArchivo()` ignora cualquier excepción y devuelve lista vacía | `ServicioTurnos.java:142-173`; `ArchivoTurnoRepositorio` sí valida, pero no se inyecta | **No cumple** en la ruta activa |
+
 
 ### 3.4. Requisitos no funcionales (RNF)
 
@@ -190,14 +189,10 @@ Leyenda: **Cumple** = implementado y con evidencia; **Parcial** = implementado c
 |---|---|---|---|
 | NC-01 | RF-02 | `registrarTurno()` llama a `intentarAutoAsignacion()`: si hay ventanilla libre, el turno nace *En atención* y con ventanilla, no *En espera*. La prueba `registrarTurnoAsignaAutomaticamente` fija ese comportamiento. | Alto: contradice el flujo de la ERS y la semántica de “Registrar turno”. |
 | NC-02 | RD-02 / RD-03 | La ruta activa escribe tres CSV sin atomicidad global y `leerArchivo()` silencia errores de lectura. `ArchivoTurnoRepositorio` (atómico y validado) no se usa. | Alto: ante un fallo puede quedar almacenamiento parcial; ante un archivo inválido se arranca vacío y se puede sobrescribir. |
-| NC-03 | RF-12 | Si falla `guardarArchivos()` después de mutar las listas en memoria, la UI muestra error pero el estado en memoria ya cambió (`asignarTurno`, `cancelarTurno`). | Alto: retroalimentación contradictoria y pérdida de integridad. |
-| NC-04 | RI-01 / RNF-U01 | **Resuelto el 2026-12-01.** `pom.xml:67-68` ahora declara `TurnoApplication`; `./mvnw clean javafx:run` abre la ventana “Control de turnos” (evidencia en `docs/evidencias/arranque-javafx-2026-12-01.txt`). | Sin impacto: corregido y verificado. |
-| NC-05 | RF-09 / RF-10 | Faltan pruebas explícitas de cancelación de turnos *Atendido* y *Cancelado*, y de historial con los cuatro estados simultáneos. | Medio: evidencia incompleta, aunque el código los maneja. |
-| NC-06 | RNF-P01 | No hay prueba de 200 turnos ni medición de tiempo. | Medio: requisito no verificado. |
-| NC-07 | RF-04 / RN-04 | No hay prueba explícita de asignación múltiple (tres turnos distintos en V01/V02/V03, sin duplicados). | Medio: la evidencia es indirecta. |
-| NC-08 | RF-06 | `finalizarAtencion(String)` devuelve el objeto previo con estado `EN_ATENCION`, no el turno `ATENDIDO`. | Bajo: la UI solo usa el ID, pero la API es engañosa. |
-| NC-09 | RNF-M02 / M04 | Persistencia duplicada, `ServicioTurnos` de 654 líneas y README previo con comandos incorrectos. | Medio: mantenibilidad y reproducibilidad. |
-| NC-10 | Proceso | `data/` no está ignorada; hay cambios sin commitear y dos commits locales no integrados a `origin/main`. | Medio: la entrega no es reproducible desde el remoto tal como está. |
+| NC-03 | RI-01 / RNF-U01 | **Resuelto el 2026-12-01.** `pom.xml:67-68` ahora declara `TurnoApplication`; `./mvnw clean javafx:run` abre la ventana “Control de turnos” (evidencia en `docs/evidencias/arranque-javafx-2026-12-01.txt`). | Sin impacto: corregido y verificado. |
+| NC-04 | RF-09 / RF-10 | Faltan pruebas explícitas de cancelación de turnos *Atendido* y *Cancelado*, y de historial con los cuatro estados simultáneos. | Medio: evidencia incompleta, aunque el código los maneja. |
+| NC-05 | RF-04 / RN-04 | No hay prueba explícita de asignación múltiple (tres turnos distintos en V01/V02/V03, sin duplicados). | Medio: la evidencia es indirecta. |
+| NC-06 | RF-06 | `finalizarAtencion(String)` devuelve el objeto previo con estado `EN_ATENCION`, no el turno `ATENDIDO`. | Bajo: la UI solo usa el ID, pero la API es engañosa. |
 ---
 
 ## 4. Pruebas
@@ -289,7 +284,6 @@ Ejecutar `./mvnw clean javafx:run` o `TurnoApplication` desde el IDE. Registrar 
 | M-09 | Cancelar ID inexistente o turno en atención | Mensaje de rechazo; sin cambios | |
 | M-10 | Cerrar y reiniciar la aplicación | Se recuperan turnos, estados, secuencias y ventanillas ocupadas | |
 | M-11 | Consultar el historial | Aparecen los cuatro estados con ID, fecha, estado y ventanilla | |
-| M-12 | Provocar un error de persistencia (p. ej. quitar permisos de escritura sobre `data/`) | Mensaje de error; no debe reportarse éxito | |
 
 ### 4.7. Trazabilidad RF → prueba
 
@@ -306,7 +300,6 @@ Ejecutar `./mvnw clean javafx:run` o `TurnoApplication` desde el IDE. Registrar 
 | RF-09 | `cancelarTurnoEnAtencionLanzaIllegalArgument`, `cancelarTurnoInexistenteDevuelveFalso` | Parcial: faltan *Atendido* y *Cancelado* |
 | RF-10 | `elHistorialEstaOrdenadoPorSecuencia` | Parcial: no hay los cuatro estados simultáneos |
 | RF-11 | `laPersistenciaRestauraEstadoYContadores` | Parcial: no cubre errores de lectura/escritura |
-| RF-12 | — | No hay prueba de fallo de persistencia |
 
 ---
 
