@@ -6,6 +6,10 @@
 
 ---
 
+<img width="1600" height="870" src="img/interfaz.jpeg" />
+
+---
+
 ## 1. Resumen ejecutivo
 
 | Aspecto | Estado |
@@ -234,7 +238,7 @@ Criterio de éxito: `BUILD SUCCESS` y `Tests run: 67, Failures: 0, Errors: 0, Sk
 | `ArchivoTurnoRepositorioTest` | 13 | 0 | 0 | 0 | 0.053 s |
 | `TurnoTest` | 14 | 0 | 0 | 0 | 0.020 s |
 | **Total** | **67** | **0** | **0** | **0** | **BUILD SUCCESS (5.086 s)** |
-<img width="1592" height="446" alt="WhatsApp Image 2026-12-01 at 11 10 37 PM" src="https://github.com/user-attachments/assets/2259d2eb-88d7-4e12-819d-9886fe586b15" />
+<img width="1592" height="446" src="img/tests.jpeg" />
 ### 4.4. Evidencia por tipo de caso
 
 | Tipo | Caso | Prueba(s) | Resultado |
