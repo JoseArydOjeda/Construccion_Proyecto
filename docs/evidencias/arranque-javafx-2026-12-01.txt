@@ -1,0 +1,11 @@
+Evidencia de arranque JavaFX — SGT (Equipo 8)
+Fecha: 2026-12-01
+Entorno: Linux, JDK 17.0.16 (Oracle), Maven 3.8.5 (wrapper), DISPLAY=:0
+Comando: ./mvnw clean javafx:run
+Clase principal configurada: sgt.proyecto.sgtuconstruccion.TurnoApplication
+
+Ventanas detectadas con xwininfo:
+     0x800032 "Control de turnos": ("mutter-x11-frames" "mutter-x11-frames")  1920x1048+0+32  +0+32
+        0xe00003 "Control de turnos": ("sgt.proyecto.sgtuconstruccion.TurnoApplication" "sgt.proyecto.sgtuconstruccion.TurnoApplication")  1920x1011+0+37  +0+69
+
+Salida de Maven (tail):

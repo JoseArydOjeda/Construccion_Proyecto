@@ -1,0 +1,6 @@
+module:sgt.proyecto.sgtuconstruccion
+sgt.proyecto.sgtuconstruccion
+sgt.proyecto.sgtuconstruccion.controlador
+sgt.proyecto.sgtuconstruccion.modelo
+sgt.proyecto.sgtuconstruccion.persistencia
+sgt.proyecto.sgtuconstruccion.servicios
